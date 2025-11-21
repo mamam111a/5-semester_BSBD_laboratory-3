@@ -113,7 +113,7 @@ CREATE POLICY emergencycall_insert ON app.EmergencyCall
 
 CREATE POLICY emergencycall_update ON app.EmergencyCall
     FOR UPDATE
-    USING (segment_id = get_user_segment())
+    USING (segment_id = get_user_segment(current_user))
     WITH CHECK (segment_id = get_user_segment(current_user));
 
 CREATE POLICY emergencycall_delete ON app.EmergencyCall
@@ -132,7 +132,7 @@ CREATE POLICY callassignment_insert ON app.CallAssignment
 CREATE POLICY callassignment_update ON app.CallAssignment
     FOR UPDATE
     USING (segment_id = get_user_segment(current_user))
-    WITH CHECK (segment_id = get_user_segment());
+    WITH CHECK (segment_id = get_user_segment(current_user));
 
 CREATE POLICY callassignment_delete ON app.CallAssignment
     FOR DELETE
@@ -292,6 +292,3 @@ VALUES (0, NULL, 'Сегмент для аудитора');
 CREATE USER auditor_user WITH PASSWORD 'auditor123';
 GRANT auditor TO auditor_user;
 GRANT SELECT ON ALL TABLES IN SCHEMA app TO auditor_user;
-GRANT USAGE ON SCHEMA ref TO auditor_user;
-GRANT SELECT ON ref.UserSegment TO auditor_user;
-GRANT SELECT ON ref.RoleSegment TO auditor_user;
