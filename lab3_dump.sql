@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 4N1XYrwbUeocbcuoxg6Fx7AsJmpk7VaBlZxO1OPxg0p8sofKQiYR4KPJs4qvWMc
+\restrict keU2BNTkDfHiI4SwW2clwnncK2LdHDWwWthCCXLJebl5k3dnMek9uZxM8Hchf5X
 
 -- Dumped from database version 18.0 (Ubuntu 18.0-1.pgdg24.04+3)
 -- Dumped by pg_dump version 18.0 (Ubuntu 18.0-1.pgdg24.04+3)
@@ -330,6 +330,43 @@ $$;
 
 
 ALTER FUNCTION public.get_user_segment() OWNER TO postgres;
+
+--
+-- Name: get_user_segment(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.get_user_segment(p_username text) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    AS $$
+DECLARE
+    seg INT;
+BEGIN
+    SELECT segment_id INTO seg
+    FROM ref.UserSegment
+    WHERE username = p_username;
+
+    IF seg IS NOT NULL THEN
+        RETURN seg;
+    END IF;
+    SELECT segment_id INTO seg
+    FROM ref.RoleSegment
+    WHERE role_name = ANY (
+        SELECT rolname
+        FROM pg_roles
+        WHERE pg_has_role(p_username, rolname, 'member')
+    )
+    LIMIT 1;
+
+    IF seg IS NOT NULL THEN
+        RETURN seg;
+    END IF;
+
+    RAISE EXCEPTION 'Сегмент не найден для пользователя %', p_username;
+END;
+$$;
+
+
+ALTER FUNCTION public.get_user_segment(p_username text) OWNER TO postgres;
 
 --
 -- Name: set_session_ctx(integer); Type: FUNCTION; Schema: public; Owner: postgres
@@ -948,16 +985,16 @@ COPY app.callassignment (call_id, employee_id, segment_id) FROM stdin;
 --
 
 COPY app.emergencycall (id, call_time, address, type_id, description, reported_by, segment_id) FROM stdin;
-1	2025-10-01 08:00:00	ул. Ленина, 15	1	Исправлено	Иван Иванов	1
-2	2025-10-01 09:00:00	ул. Пушкина, 7	2	Исправлено	Пётр Петров	1
-5	2025-10-01 12:00:00	ул. Пушкина, 9	5	Исправлено	Дмитрий Дмитриев	1
-7	2025-10-01 14:00:00	ул. Ленина, 18	7	Исправлено	Владимир Владимиров	1
-9	2025-10-01 16:00:00	пр. Мира, 24	9	Исправлено	Михаил Михайлов	1
-3	2025-10-01 10:00:00	пр. Мира, 20	3	Исправлено	Сергей Сергеев	2
-4	2025-10-01 11:00:00	ул. Ленина, 12	4	Исправлено	Алексей Алексеев	2
-6	2025-10-01 13:00:00	пр. Мира, 22	6	Исправлено	Николай Николаев	2
-8	2025-10-01 15:00:00	ул. Пушкина, 11	8	Исправлено	Евгений Евгеньев	2
-10	2025-10-01 17:00:00	ул. Ленина, 20	10	Исправлено	Анатолий Анатольев	2
+1	2025-10-01 08:00:00	ул. Ленина, 15	1	Временно закрыт	Иван Иванов	1
+2	2025-10-01 09:00:00	ул. Пушкина, 7	2	Временно закрыт	Пётр Петров	1
+5	2025-10-01 12:00:00	ул. Пушкина, 9	5	Временно закрыт	Дмитрий Дмитриев	1
+7	2025-10-01 14:00:00	ул. Ленина, 18	7	Временно закрыт	Владимир Владимиров	1
+9	2025-10-01 16:00:00	пр. Мира, 24	9	Временно закрыт	Михаил Михайлов	1
+3	2025-10-01 10:00:00	пр. Мира, 20	3	Временно закрыт	Сергей Сергеев	2
+4	2025-10-01 11:00:00	ул. Ленина, 12	4	Временно закрыт	Алексей Алексеев	2
+6	2025-10-01 13:00:00	пр. Мира, 22	6	Временно закрыт	Николай Николаев	2
+8	2025-10-01 15:00:00	ул. Пушкина, 11	8	Временно закрыт	Евгений Евгеньев	2
+10	2025-10-01 17:00:00	ул. Ленина, 20	10	Временно закрыт	Анатолий Анатольев	2
 \.
 
 
@@ -1360,6 +1397,14 @@ COPY audit.login_log (login_time, username, client_ip) FROM stdin;
 2025-11-22 00:03:19.533657	postgres	127.0.0.1
 2025-11-22 00:03:19.533496	postgres	127.0.0.1
 2025-11-22 00:03:53.022639	postgres	127.0.0.1
+2025-11-22 01:01:04.021183	postgres	127.0.0.1
+2025-11-22 01:01:04.020966	postgres	127.0.0.1
+2025-11-22 01:01:18.554417	postgres	127.0.0.1
+2025-11-22 01:08:01.13787	user1	\N
+2025-11-22 01:15:56.759458	user1	\N
+2025-11-22 01:16:55.484372	user2	\N
+2025-11-22 01:19:29.455265	auditor_user	\N
+2025-11-22 01:24:15.92925	postgres	127.0.0.1
 \.
 
 
@@ -1835,21 +1880,21 @@ ALTER TABLE app.callassignment ENABLE ROW LEVEL SECURITY;
 -- Name: callassignment callassignment_delete; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY callassignment_delete ON app.callassignment FOR DELETE USING ((segment_id = public.get_user_segment()));
+CREATE POLICY callassignment_delete ON app.callassignment FOR DELETE USING ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
 -- Name: callassignment callassignment_insert; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY callassignment_insert ON app.callassignment FOR INSERT WITH CHECK ((segment_id = public.get_user_segment()));
+CREATE POLICY callassignment_insert ON app.callassignment FOR INSERT WITH CHECK ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
 -- Name: callassignment callassignment_select; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY callassignment_select ON app.callassignment FOR SELECT USING ((segment_id = public.get_user_segment()));
+CREATE POLICY callassignment_select ON app.callassignment FOR SELECT USING ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
@@ -1863,7 +1908,7 @@ CREATE POLICY callassignment_select_auditor ON app.callassignment FOR SELECT TO 
 -- Name: callassignment callassignment_update; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY callassignment_update ON app.callassignment FOR UPDATE USING ((segment_id = public.get_user_segment())) WITH CHECK ((segment_id = public.get_user_segment()));
+CREATE POLICY callassignment_update ON app.callassignment FOR UPDATE USING ((segment_id = public.get_user_segment((CURRENT_USER)::text))) WITH CHECK ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
@@ -1876,21 +1921,21 @@ ALTER TABLE app.emergencycall ENABLE ROW LEVEL SECURITY;
 -- Name: emergencycall emergencycall_delete; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY emergencycall_delete ON app.emergencycall FOR DELETE USING ((segment_id = public.get_user_segment()));
+CREATE POLICY emergencycall_delete ON app.emergencycall FOR DELETE USING ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
 -- Name: emergencycall emergencycall_insert; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY emergencycall_insert ON app.emergencycall FOR INSERT WITH CHECK ((segment_id = public.get_user_segment()));
+CREATE POLICY emergencycall_insert ON app.emergencycall FOR INSERT WITH CHECK ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
 -- Name: emergencycall emergencycall_select; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY emergencycall_select ON app.emergencycall FOR SELECT USING ((segment_id = public.get_user_segment()));
+CREATE POLICY emergencycall_select ON app.emergencycall FOR SELECT USING ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
@@ -1904,7 +1949,7 @@ CREATE POLICY emergencycall_select_auditor ON app.emergencycall FOR SELECT TO au
 -- Name: emergencycall emergencycall_update; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY emergencycall_update ON app.emergencycall FOR UPDATE USING ((segment_id = public.get_user_segment())) WITH CHECK ((segment_id = public.get_user_segment()));
+CREATE POLICY emergencycall_update ON app.emergencycall FOR UPDATE USING ((segment_id = public.get_user_segment((CURRENT_USER)::text))) WITH CHECK ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
@@ -1917,21 +1962,21 @@ ALTER TABLE app.employee ENABLE ROW LEVEL SECURITY;
 -- Name: employee employee_delete; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY employee_delete ON app.employee FOR DELETE USING ((segment_id = public.get_user_segment()));
+CREATE POLICY employee_delete ON app.employee FOR DELETE USING ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
 -- Name: employee employee_insert; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY employee_insert ON app.employee FOR INSERT WITH CHECK ((segment_id = public.get_user_segment()));
+CREATE POLICY employee_insert ON app.employee FOR INSERT WITH CHECK ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
 -- Name: employee employee_select; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY employee_select ON app.employee FOR SELECT USING ((segment_id = public.get_user_segment()));
+CREATE POLICY employee_select ON app.employee FOR SELECT USING ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
@@ -1945,7 +1990,7 @@ CREATE POLICY employee_select_auditor ON app.employee FOR SELECT TO auditor USIN
 -- Name: employee employee_update; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY employee_update ON app.employee FOR UPDATE USING ((segment_id = public.get_user_segment())) WITH CHECK ((segment_id = public.get_user_segment()));
+CREATE POLICY employee_update ON app.employee FOR UPDATE USING ((segment_id = public.get_user_segment((CURRENT_USER)::text))) WITH CHECK ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
@@ -1958,21 +2003,21 @@ ALTER TABLE app.equipment ENABLE ROW LEVEL SECURITY;
 -- Name: equipment equipment_delete; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY equipment_delete ON app.equipment FOR DELETE USING ((segment_id = public.get_user_segment()));
+CREATE POLICY equipment_delete ON app.equipment FOR DELETE USING ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
 -- Name: equipment equipment_insert; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY equipment_insert ON app.equipment FOR INSERT WITH CHECK ((segment_id = public.get_user_segment()));
+CREATE POLICY equipment_insert ON app.equipment FOR INSERT WITH CHECK ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
 -- Name: equipment equipment_select; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY equipment_select ON app.equipment FOR SELECT USING ((segment_id = public.get_user_segment()));
+CREATE POLICY equipment_select ON app.equipment FOR SELECT USING ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
@@ -1986,7 +2031,7 @@ CREATE POLICY equipment_select_auditor ON app.equipment FOR SELECT TO auditor US
 -- Name: equipment equipment_update; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY equipment_update ON app.equipment FOR UPDATE USING ((segment_id = public.get_user_segment())) WITH CHECK ((segment_id = public.get_user_segment()));
+CREATE POLICY equipment_update ON app.equipment FOR UPDATE USING ((segment_id = public.get_user_segment((CURRENT_USER)::text))) WITH CHECK ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
@@ -1999,21 +2044,21 @@ ALTER TABLE app.equipmentassignment ENABLE ROW LEVEL SECURITY;
 -- Name: equipmentassignment equipmentassignment_delete; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY equipmentassignment_delete ON app.equipmentassignment FOR DELETE USING ((segment_id = public.get_user_segment()));
+CREATE POLICY equipmentassignment_delete ON app.equipmentassignment FOR DELETE USING ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
 -- Name: equipmentassignment equipmentassignment_insert; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY equipmentassignment_insert ON app.equipmentassignment FOR INSERT WITH CHECK ((segment_id = public.get_user_segment()));
+CREATE POLICY equipmentassignment_insert ON app.equipmentassignment FOR INSERT WITH CHECK ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
 -- Name: equipmentassignment equipmentassignment_select; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY equipmentassignment_select ON app.equipmentassignment FOR SELECT USING ((segment_id = public.get_user_segment()));
+CREATE POLICY equipmentassignment_select ON app.equipmentassignment FOR SELECT USING ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
@@ -2027,7 +2072,7 @@ CREATE POLICY equipmentassignment_select_auditor ON app.equipmentassignment FOR 
 -- Name: equipmentassignment equipmentassignment_update; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY equipmentassignment_update ON app.equipmentassignment FOR UPDATE USING ((segment_id = public.get_user_segment())) WITH CHECK ((segment_id = public.get_user_segment()));
+CREATE POLICY equipmentassignment_update ON app.equipmentassignment FOR UPDATE USING ((segment_id = public.get_user_segment((CURRENT_USER)::text))) WITH CHECK ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
@@ -2040,21 +2085,21 @@ ALTER TABLE app.firestation ENABLE ROW LEVEL SECURITY;
 -- Name: firestation firestation_delete; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY firestation_delete ON app.firestation FOR DELETE USING ((segment_id = public.get_user_segment()));
+CREATE POLICY firestation_delete ON app.firestation FOR DELETE USING ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
 -- Name: firestation firestation_insert; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY firestation_insert ON app.firestation FOR INSERT WITH CHECK ((segment_id = public.get_user_segment()));
+CREATE POLICY firestation_insert ON app.firestation FOR INSERT WITH CHECK ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
 -- Name: firestation firestation_select; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY firestation_select ON app.firestation FOR SELECT USING ((segment_id = public.get_user_segment()));
+CREATE POLICY firestation_select ON app.firestation FOR SELECT USING ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
@@ -2068,7 +2113,7 @@ CREATE POLICY firestation_select_auditor ON app.firestation FOR SELECT TO audito
 -- Name: firestation firestation_update; Type: POLICY; Schema: app; Owner: postgres
 --
 
-CREATE POLICY firestation_update ON app.firestation FOR UPDATE USING ((segment_id = public.get_user_segment())) WITH CHECK ((segment_id = public.get_user_segment()));
+CREATE POLICY firestation_update ON app.firestation FOR UPDATE USING ((segment_id = public.get_user_segment((CURRENT_USER)::text))) WITH CHECK ((segment_id = public.get_user_segment((CURRENT_USER)::text)));
 
 
 --
@@ -2107,9 +2152,6 @@ GRANT USAGE ON SCHEMA ref TO app_reader;
 GRANT ALL ON SCHEMA ref TO app_owner;
 GRANT USAGE ON SCHEMA ref TO dml_admin;
 GRANT ALL ON SCHEMA ref TO ddl_admin;
-GRANT USAGE ON SCHEMA ref TO user1;
-GRANT USAGE ON SCHEMA ref TO user2;
-GRANT USAGE ON SCHEMA ref TO auditor_user;
 
 
 --
@@ -2328,7 +2370,6 @@ GRANT SELECT ON TABLE ref.rolesegment TO app_reader;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE ref.rolesegment TO dml_admin;
 GRANT SELECT ON TABLE ref.rolesegment TO user1;
 GRANT SELECT ON TABLE ref.rolesegment TO user2;
-GRANT SELECT ON TABLE ref.rolesegment TO auditor_user;
 
 
 --
@@ -2361,7 +2402,6 @@ GRANT SELECT ON TABLE ref.usersegment TO app_reader;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE ref.usersegment TO dml_admin;
 GRANT SELECT ON TABLE ref.usersegment TO user1;
 GRANT SELECT ON TABLE ref.usersegment TO user2;
-GRANT SELECT ON TABLE ref.usersegment TO auditor_user;
 
 
 --
@@ -2502,5 +2542,5 @@ ALTER EVENT TRIGGER login_audit_tg OWNER TO postgres;
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 4N1XYrwbUeocbcuoxg6Fx7AsJmpk7VaBlZxO1OPxg0p8sofKQiYR4KPJs4qvWMc
+\unrestrict keU2BNTkDfHiI4SwW2clwnncK2LdHDWwWthCCXLJebl5k3dnMek9uZxM8Hchf5X
 

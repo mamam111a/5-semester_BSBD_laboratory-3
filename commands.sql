@@ -68,14 +68,17 @@ CREATE TABLE ref.RoleSegment (
 );
 
 
-CREATE OR REPLACE FUNCTION get_user_segment() 
-RETURNS INT AS $$
+CREATE OR REPLACE FUNCTION get_user_segment(p_username TEXT) 
+RETURNS INT
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
 DECLARE
     seg INT;
 BEGIN
     SELECT segment_id INTO seg
     FROM ref.UserSegment
-    WHERE username = current_user;
+    WHERE username = p_username;
 
     IF seg IS NOT NULL THEN
         RETURN seg;
@@ -83,129 +86,129 @@ BEGIN
     SELECT segment_id INTO seg
     FROM ref.RoleSegment
     WHERE role_name = ANY (
-        SELECT rolname 
-        FROM pg_roles 
-        WHERE pg_has_role(current_user, rolname, 'member')
+        SELECT rolname
+        FROM pg_roles
+        WHERE pg_has_role(p_username, rolname, 'member')
     )
     LIMIT 1;
 
     IF seg IS NOT NULL THEN
         RETURN seg;
     END IF;
-    RAISE EXCEPTION 'Сегмент не найден для пользователя %', current_user;
 
+    RAISE EXCEPTION 'Сегмент не найден для пользователя %', p_username;
 END;
-$$ LANGUAGE plpgsql STABLE;
+$$;
 
 
 
 -- EmergencyCall
 CREATE POLICY emergencycall_select ON app.EmergencyCall
     FOR SELECT
-    USING (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user));
 
 CREATE POLICY emergencycall_insert ON app.EmergencyCall
     FOR INSERT
-    WITH CHECK (segment_id = get_user_segment());
+    WITH CHECK (segment_id = get_user_segment(current_user));
 
 CREATE POLICY emergencycall_update ON app.EmergencyCall
     FOR UPDATE
     USING (segment_id = get_user_segment())
-    WITH CHECK (segment_id = get_user_segment());
+    WITH CHECK (segment_id = get_user_segment(current_user));
 
 CREATE POLICY emergencycall_delete ON app.EmergencyCall
     FOR DELETE
-    USING (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user));
 
 -- CallAssignment
 CREATE POLICY callassignment_select ON app.CallAssignment
     FOR SELECT
-    USING (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user));
 
 CREATE POLICY callassignment_insert ON app.CallAssignment
     FOR INSERT
-    WITH CHECK (segment_id = get_user_segment());
+    WITH CHECK (segment_id = get_user_segment(current_user));
 
 CREATE POLICY callassignment_update ON app.CallAssignment
     FOR UPDATE
-    USING (segment_id = get_user_segment())
+    USING (segment_id = get_user_segment(current_user))
     WITH CHECK (segment_id = get_user_segment());
 
 CREATE POLICY callassignment_delete ON app.CallAssignment
     FOR DELETE
-    USING (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user));
 
 -- EquipmentAssignment
 CREATE POLICY equipmentassignment_select ON app.EquipmentAssignment
     FOR SELECT
-    USING (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user));
 
 CREATE POLICY equipmentassignment_insert ON app.EquipmentAssignment
     FOR INSERT
-    WITH CHECK (segment_id = get_user_segment());
+    WITH CHECK (segment_id = get_user_segment(current_user));
 
 CREATE POLICY equipmentassignment_update ON app.EquipmentAssignment
     FOR UPDATE
-    USING (segment_id = get_user_segment())
-    WITH CHECK (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user))
+    WITH CHECK (segment_id = get_user_segment(current_user));
 
 CREATE POLICY equipmentassignment_delete ON app.EquipmentAssignment
     FOR DELETE
-    USING (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user));
 
 -- Equipment
 CREATE POLICY equipment_select ON app.Equipment
     FOR SELECT
-    USING (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user));
 
 CREATE POLICY equipment_insert ON app.Equipment
     FOR INSERT
-    WITH CHECK (segment_id = get_user_segment());
+    WITH CHECK (segment_id = get_user_segment(current_user));
 
 CREATE POLICY equipment_update ON app.Equipment
     FOR UPDATE
-    USING (segment_id = get_user_segment())
-    WITH CHECK (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user))
+    WITH CHECK (segment_id = get_user_segment(current_user));
 
 CREATE POLICY equipment_delete ON app.Equipment
     FOR DELETE
-    USING (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user));
 
 -- Employee
 CREATE POLICY employee_select ON app.Employee
     FOR SELECT
-    USING (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user));
 
 CREATE POLICY employee_insert ON app.Employee
     FOR INSERT
-    WITH CHECK (segment_id = get_user_segment());
+    WITH CHECK (segment_id = get_user_segment(current_user));
 
 CREATE POLICY employee_update ON app.Employee
     FOR UPDATE
-    USING (segment_id = get_user_segment())
-    WITH CHECK (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user))
+    WITH CHECK (segment_id = get_user_segment(current_user));
 
 CREATE POLICY employee_delete ON app.Employee
     FOR DELETE
-    USING (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user));
 
 -- FireStation
 CREATE POLICY firestation_select ON app.FireStation
     FOR SELECT
-    USING (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user));
 
 CREATE POLICY firestation_insert ON app.FireStation
     FOR INSERT
-    WITH CHECK (segment_id = get_user_segment());
+    WITH CHECK (segment_id = get_user_segment(current_user));
 
 CREATE POLICY firestation_update ON app.FireStation
     FOR UPDATE
-    USING (segment_id = get_user_segment())
-    WITH CHECK (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user))
+    WITH CHECK (segment_id = get_user_segment(current_user));
 
 CREATE POLICY firestation_delete ON app.FireStation
     FOR DELETE
-    USING (segment_id = get_user_segment());
+    USING (segment_id = get_user_segment(current_user));
 
 CREATE OR REPLACE FUNCTION set_session_ctx(p_segment_id INT, p_username TEXT)
 RETURNS VOID
